@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,8 +14,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -29,6 +32,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,6 +44,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -48,22 +53,40 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.shakeandeat.data.Group
+import com.shakeandeat.data.NearbyPlace
+import com.shakeandeat.data.SearchResult
 import com.shakeandeat.data.PlaceOption
+import com.shakeandeat.sensors.ShakeEffect
+import com.shakeandeat.sensors.rememberShakeAvailable
+import com.shakeandeat.ui.places.NearbyPlacesSheet
 
 @Composable
 fun GroupDetailRoute(
     onBack: () -> Unit,
+    onOpenPick: () -> Unit = {},
+    onOpenChat: () -> Unit = {},
     viewModel: GroupDetailViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.openPick) {
+        if (state.openPick) {
+            onOpenPick()
+            viewModel.onPickOpened()
+        }
+    }
     GroupDetailScreen(
         state = state,
         onBack = onBack,
         onAddOption = viewModel::addOption,
         onToggleVote = viewModel::toggleVote,
+        onRemoveOption = viewModel::removeOption,
         onPickWinner = viewModel::pickWinner,
         onReopen = viewModel::reopenVoting,
         onEdit = viewModel::clearError,
+        onAddPlace = viewModel::addPlace,
+        onAddSearchedPlace = viewModel::addSearchedPlace,
+        onOpenPick = onOpenPick,
+        onOpenChat = onOpenChat,
     )
 }
 
@@ -73,11 +96,18 @@ fun GroupDetailScreen(
     onBack: () -> Unit,
     onAddOption: (String) -> Unit,
     onToggleVote: (PlaceOption) -> Unit,
+    onRemoveOption: (PlaceOption) -> Unit = {},
     onPickWinner: () -> Unit,
     onReopen: () -> Unit,
     onEdit: () -> Unit,
+    onAddPlace: (NearbyPlace) -> Unit = {},
+    onAddSearchedPlace: (SearchResult) -> Unit = {},
+    onOpenPick: () -> Unit = {},
+    onOpenChat: () -> Unit = {},
 ) {
     var newPlace by rememberSaveable { mutableStateOf("") }
+    var showNearby by rememberSaveable { mutableStateOf(false) }
+    var pendingRemoveId by rememberSaveable { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
     val group = state.group
 
@@ -96,10 +126,19 @@ fun GroupDetailScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TextButton(
-                onClick = onBack,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.tertiary),
-            ) { Text("‹ Back to groups") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = onBack,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.tertiary),
+                ) { Text("‹ Back to groups") }
+                Spacer(Modifier.weight(1f))
+                if (group != null) {
+                    Button(
+                        onClick = onOpenChat,
+                        shape = RoundedCornerShape(50),
+                    ) { Text("Chat", fontWeight = FontWeight.Bold) }
+                }
+            }
 
             when {
                 !state.loaded -> Box(Modifier.fillMaxSize()) {
@@ -125,11 +164,47 @@ fun GroupDetailScreen(
                     },
                     fieldColors = fieldColors,
                     onToggleVote = onToggleVote,
+                    onAskRemove = { pendingRemoveId = it.id },
                     onPickWinner = onPickWinner,
                     onReopen = onReopen,
+                    onOpenPick = onOpenPick,
+                    onShowNearby = { showNearby = true },
                 )
             }
         }
+    }
+
+    val pendingRemove = state.options.firstOrNull { it.id == pendingRemoveId }
+    if (pendingRemove != null) {
+        AlertDialog(
+            onDismissRequest = { pendingRemoveId = null },
+            title = { Text("Remove ${pendingRemove.name}?") },
+            text = { Text("It will disappear for everyone in the group, along with its votes.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onRemoveOption(pendingRemove)
+                        pendingRemoveId = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Remove", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingRemoveId = null },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.tertiary),
+                ) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showNearby && group != null) {
+        NearbyPlacesSheet(
+            existingPlaceIds = state.options.mapNotNull { it.placeId }.toSet(),
+            onAdd = onAddPlace,
+            onAddSearched = onAddSearchedPlace,
+            onDismiss = { showNearby = false },
+        )
     }
 }
 
@@ -142,8 +217,11 @@ private fun ColumnScope.GroupBody(
     onAdd: () -> Unit,
     fieldColors: androidx.compose.material3.TextFieldColors,
     onToggleVote: (PlaceOption) -> Unit,
+    onAskRemove: (PlaceOption) -> Unit,
     onPickWinner: () -> Unit,
     onReopen: () -> Unit,
+    onOpenPick: () -> Unit,
+    onShowNearby: () -> Unit,
 ) {
     val context = LocalContext.current
     val members = if (group.memberUids.size == 1) "1 member" else "${group.memberUids.size} members"
@@ -195,7 +273,17 @@ private fun ColumnScope.GroupBody(
                         color = MaterialTheme.colorScheme.onPrimary,
                     )
                 }
-                OutlinedButton(onClick = onReopen, enabled = !state.busy) { Text("Reopen voting") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onOpenPick,
+                        enabled = state.winner != null,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary,
+                        ),
+                    ) { Text("See today's pick") }
+                    OutlinedButton(onClick = onReopen, enabled = !state.busy) { Text("Reopen voting") }
+                }
             }
         }
     }
@@ -220,6 +308,9 @@ private fun ColumnScope.GroupBody(
                         isWinner = group.isDecided && option.id == group.winnerOptionId,
                         votingOpen = !group.isDecided,
                         onToggleVote = { onToggleVote(option) },
+                        canRemove = state.myUid != null &&
+                            (option.addedByUid == state.myUid || group.ownerUid == state.myUid),
+                        onRemove = { onAskRemove(option) },
                     )
                 }
             }
@@ -238,6 +329,11 @@ private fun ColumnScope.GroupBody(
     }
 
     if (!group.isDecided) {
+        OutlinedButton(
+            onClick = onShowNearby,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.tertiary),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("+ Find a place") }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -263,6 +359,17 @@ private fun ColumnScope.GroupBody(
             enabled = state.options.isNotEmpty() && !state.busy,
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) { Text("Pick today's winner", fontWeight = FontWeight.Bold) }
+        // Shake is an extra: it runs the same action as the button above.
+        ShakeEffect(enabled = state.options.size >= 2 && !state.busy, onShake = onPickWinner)
+        if (rememberShakeAvailable()) {
+            Text(
+                "or shake your phone",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -273,6 +380,8 @@ private fun OptionRow(
     isWinner: Boolean,
     votingOpen: Boolean,
     onToggleVote: () -> Unit,
+    canRemove: Boolean,
+    onRemove: () -> Unit,
 ) {
     Card(
         colors = CardDefaults.cardColors(
@@ -290,10 +399,18 @@ private fun OptionRow(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = if (option.votes == 1) "1 vote" else "${option.votes} votes",
+                    text = (if (option.votes == 1) "1 vote" else "${option.votes} votes") +
+                        (option.distanceMi?.let { " · %.1f mi".format(it) } ?: ""),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (votingOpen && canRemove) {
+                TextButton(
+                    onClick = onRemove,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                    modifier = Modifier.semantics { contentDescription = "Remove ${option.name}" },
+                ) { Text("✕") }
             }
             if (votingOpen) {
                 if (iVoted) {
