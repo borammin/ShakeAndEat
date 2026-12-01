@@ -32,3 +32,4 @@ The APK is at `app/build/outputs/apk/debug/app-debug.apk`.
 Everything else is denied. The group ID doubles as the invite code.
 
 ## AI usage note
+AI was used to understand syntax for writing security rules in FireBase. Syntax included ("allow create:...", "allow update:...", :"allow delete:..."). This was verified by testing on simple login UI: we created an account and checked the database to verify that it was stored. 
