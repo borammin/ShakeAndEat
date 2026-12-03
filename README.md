@@ -31,5 +31,13 @@ The APK is at `app/build/outputs/apk/debug/app-debug.apk`.
 
 Everything else is denied. The group ID doubles as the invite code.
 
+# Features Included
+1. Join and create groups with a respective group join code that is also the unique Group ID
+2. Group chat for members to coordinate
+3. Ability to add options (places to eat) on voting page
+4. Ability to add from a preloaded list of nearby restaurants using Places API (with permissions for location)
+5. Members can shake their phone (with permissions for Accelerometer) to pick a place for group
+6. Members can re-vote if needed
+
 ## AI usage note
 AI was used to understand syntax for writing security rules in FireBase. Syntax included ("allow create:...", "allow update:...", :"allow delete:..."). This was verified by testing on simple login UI: we created an account and checked the database to verify that it was stored. 
