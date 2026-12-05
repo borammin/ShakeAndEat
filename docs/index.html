@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shake &amp; Eat · CS 4720 Final Project</title>
+<meta name="description" content="Shake & Eat: a lunch group votes on nearby places, then shakes the phone to pick the winner. A native Android app by Aiden Jun and Boram Min.">
+<style>
+  :root {
+    --bg: #fffaf5; --card: #ffffff; --text: #231f1c; --muted: #6b625b;
+    --orange: #f28c28; --tint: #fff1e2; --line: #eadfd3; --navy: #1f2a44;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #17140f; --card: #211d17; --text: #f3ece4; --muted: #b5a99c;
+            --tint: #2c2214; --line: #3a3126; --navy: #f3ece4; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+  header { padding: 56px 0 32px; text-align: center; }
+  header h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); margin: 0 0 8px; letter-spacing: -0.02em; }
+  header h1 span { color: var(--orange); }
+  header p.tag { font-size: 1.2rem; color: var(--muted); margin: 0 auto 20px; max-width: 34em; }
+  .btn { display: inline-block; background: var(--orange); color: #fff; font-weight: 700;
+         padding: 12px 22px; border-radius: 12px; text-decoration: none; margin: 4px; }
+  .btn.alt { background: transparent; color: var(--text); border: 2px solid var(--orange); }
+  nav { position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line);
+        z-index: 5; }
+  nav .wrap { display: flex; gap: 18px; overflow-x: auto; padding: 10px 16px; white-space: nowrap; }
+  nav a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 0.95rem; }
+  nav a:hover { color: var(--orange); }
+  section { padding: 40px 0 8px; }
+  h2 { font-size: 1.7rem; margin: 0 0 12px; }
+  h3 { margin: 0 0 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+          padding: 18px 20px; margin: 14px 0; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .steps { counter-reset: s; padding: 0; list-style: none; }
+  .steps li { counter-increment: s; position: relative; padding: 6px 0 6px 46px; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: 4px; width: 32px; height: 32px;
+        border-radius: 50%; background: var(--orange); color: #fff; font-weight: 700;
+        display: grid; place-items: center; }
+  .muted { color: var(--muted); }
+  .pill { display: inline-block; background: var(--tint); border: 1px solid var(--orange);
+          border-radius: 999px; padding: 2px 12px; font-size: 0.85rem; font-weight: 600; margin: 2px 4px 2px 0; }
+  .update { border-left: 4px solid var(--orange); }
+  .update time { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+  .shots { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  figure { margin: 0; text-align: center; }
+  figure img { width: 100%; max-width: 240px; border-radius: 16px; border: 1px solid var(--line); }
+  figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 6px; }
+  ul { padding-left: 1.2em; }
+  footer { text-align: center; color: var(--muted); padding: 40px 0 56px; font-size: 0.9rem; }
+  a { color: var(--orange); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>Shake and Eat</h1>
+    <p class="tag">Your lunch group can’t decide? Vote on nearby places, then shake the phone to pick the winner.</p>
+    <a class="btn" href="https://github.com/borammin/ShakeAndEat/releases">Download the APK</a>
+    <a class="btn alt" href="https://github.com/borammin/ShakeAndEat">Source code</a>
+    <p class="muted">CS 4720 Final Project · Aiden Jun &amp; Boram Min</p>
+  </div>
+</header>
+
+<nav>
+  <div class="wrap">
+    <a href="#idea">Idea</a><a href="#pitch">Pitch</a><a href="#team">Team</a>
+    <a href="#updates">Updates</a><a href="#screenshots">Screenshots</a><a href="#tech">How it’s built</a><a href="#downloads">Downloads</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Every lunch group has the same argument: “Where do you want to eat?” “I don’t care, you pick.”
+    Shake &amp; Eat ends it. A group adds places, everyone votes on their own phone, and one shake picks the
+    winner. Ties are broken at random, so nobody has to be the person who decides.</p>
+  <div class="card">
+    <h3>Who it’s for</h3>
+    <p>College friend groups, study groups and coworkers who eat together and want a fast, fair way to choose, without a long group chat.</p>
+  </div>
+</section>
+
+<section id="pitch">
+  <h2>The pitch</h2>
+  <ol class="steps">
+    <li><strong>Create or join a group.</strong> One person makes a group. Everyone else joins with a 6-character code.</li>
+    <li><strong>Add places.</strong> Pick from a list of nearby restaurants, or search for a specific one! (additional option to add places outside of map, if permissions for location are disabled)</li>
+    <li><strong>Vote.</strong> Each person votes on their own phone, and results update live for everyone.</li>
+    <li><strong>Shake to pick.</strong> The majority vote wins, and tied votes are chosen randomly. The button works too, if permissions for accelerometer are disabled.</li>
+    <li><strong>Go eat.</strong> The winner page shows walking distance, hours and directions, and the pick is posted to the group chat.</li>
+  </ol>
+  <div class="card">
+    <h3>Features</h3>
+    <span class="pill">Group messaging</span>
+    <span class="pill">Google Places API</span>
+    <span class="pill">Accelerometer shake</span>
+    <p class="muted">Group chat has one thread per group and picks post to it. The Places API powers the nearby list, the search box and opening hours. The accelerometer detects the shake.</p>
+  </div>
+  <p><a href="Shake%20%26%20Eat%20Show%20%26%20Tell%201.pdf">Pitch slides (PDF)</a></p>
+</section>
+
+<section id="team">
+  <h2>Team and who did what</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>Boram Min</h3>
+      <ul>
+        <li>Firebase Auth and the Login screen</li>
+        <li>Firestore schema and security rules</li>
+        <li>Voting, winner logic and joining by code</li>
+        <li>Shake detection (accelerometer)</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Aiden Jun</h3>
+      <ul>
+        <li>Compose theme, navigation and polish</li>
+        <li>Lunch Group and Today’s Pick screens</li>
+        <li>Places API suggestions</li>
+        <li>Group chat and state through rotation</li>
+      </ul>
+    </div>
+  </div>
+  <p class="muted">Together: the Groups screen, testing on real phones, the README with AI-usage notes, this page and Demo Day.</p>
+</section>
+
+<section id="updates">
+  <h2>Project updates</h2>
+  <p class="muted">Newest first.</p>
+
+  <article class="card update">
+    <time>Dec 3 · Demo Day</time>
+    <h3>The finished app</h3>
+    <p>We presented the full flow from an installed APK: sign in, create and join a group, add places
+      by search and from the nearby list, vote from two phones, shake to pick, and see the winner in the chat.
+      Implemented shake and tested complete app. The final pass was about reliability: error messages that say what
+      went wrong, a shake that can’t fire twice, and a button for every action so the app works without a shake.</p>
+  </article>
+
+  <article class="card update">
+    <time>Nov 19 · Show &amp; Tell 2</time>
+    <h3>Working on real data</h3>
+    <p>The core loop ran on live Firestore data: accounts, groups, voting, winner logic and joining
+      by code, with production security rules. We added a Google Places search box and a nearby list,
+      and the app updates on every phone as votes change. No shake added yet, but created a button to pick winner. This button
+      will be used for users with no accelerometer permissions enabled.</p>
+  </article>
+
+  <article class="card update">
+    <time>Early Nov · Show &amp; Tell 1</time>
+    <h3>The plan</h3>
+    <p>We pitched the idea, drew five wireframes to act as the main screens, designed the Firestore collections and security rules,
+      and split the work between us. The group ID doubles as the invite code, so joining needs no extra collection. Login screen was created
+      and verified with what was stored in the firestore.</p>
+  </article>
+</section>
+
+<section id="screenshots">
+  <h2>Screenshots</h2>
+  <div class="shots">
+    <figure><img src="img/signinpage.png" alt="Sign-in screen" loading="lazy"><figcaption>Sign in</figcaption></figure>
+    <figure><img src="img/groupspage.png" alt="Groups list" loading="lazy"><figcaption>Your groups</figcaption></figure>
+    <figure><img src="img/findaplacepage.png" alt="Find a place sheet with search" loading="lazy"><figcaption>Find a place</figcaption></figure>
+    <figure><img src="img/voting_page.png" alt="Voting screen" loading="lazy"><figcaption>Voting</figcaption></figure>
+    <figure><img src="img/pick_page.png" alt="Today's pick screen" loading="lazy"><figcaption>Today’s pick</figcaption></figure>
+    <figure><img src="img/chatpage.png" alt="Group chat" loading="lazy"><figcaption>Group chat</figcaption></figure>
+  </div>
+</section>
+
+<section id="tech">
+  <h2>How it’s built</h2>
+  <div class="grid">
+    <div class="card"><h3>App</h3><p class="muted">Native Android in Kotlin with Jetpack Compose, Navigation Compose and ViewModels with StateFlow.</p></div>
+    <div class="card"><h3>Backend</h3><p class="muted">Firebase Auth (email and password) and Cloud Firestore. Live listeners keep every phone in sync, and security rules run in production mode.</p></div>
+    <div class="card"><h3>Places</h3><p class="muted">Google Places API (New): Nearby Search, Autocomplete and Place Details for opening hours.</p></div>
+    <div class="card"><h3>Shake</h3><p class="muted">Raw accelerometer readings, converted to g-force. Two jolts above 2.5 g within a second make a shake.</p></div>
+  </div>
+</section>
+
+<section id="downloads">
+  <h2>Downloads and links</h2>
+  <ul>
+    <li><a href="https://github.com/borammin/ShakeAndEat/releases">Android APK (GitHub Releases)</a></li>
+    <li><a href="https://github.com/borammin/ShakeAndEat">Source code and README</a></li>
+    <li><a href="Shake%20%26%20Eat%20Show%20%26%20Tell%201.pdf">Pitch slides (PDF)</a></li>
+  </ul>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">Shake &amp; Eat · CS 4720 · Aiden Jun &amp; Boram Min</div>
+</footer>
+
+</body>
+</html>
