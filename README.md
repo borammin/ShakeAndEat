@@ -21,6 +21,7 @@ The APK is at `app/build/outputs/apk/debug/app-debug.apk`.
 ## Security rules
 
 `firestore.rules` holds the rules, and `firestore-tests/` tests them against the Firebase emulator (needs Node and Java):
+screenshot is in /docs/img/Firestore rules.png
 
 | Collection | Read | Write |
 |---|---|---|
